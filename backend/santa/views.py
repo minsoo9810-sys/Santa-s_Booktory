@@ -317,9 +317,17 @@ def illustration(request, log_id):
     else:
         # 새 그림 생성이 실패해도 이전 파일과 좌표는 그대로 열 수 있습니다.
         changes["status"] = Illustration.Status.DONE if previous_image else Illustration.Status.FAILED
-    updated = Illustration.objects.filter(
-        pk=item.pk, status=Illustration.Status.PENDING, revision=revision,
-    ).update(**changes)
+    # -------------------수정 시작-------------------
+    with transaction.atomic():
+        updated = Illustration.objects.filter(
+            pk=item.pk, status=Illustration.Status.PENDING, revision=revision,
+        ).update(**changes)
+
+        # 새 삽화가 정상적으로 저장된 경우에만 기존 가챠 결과를 초기화합니다.
+        # 생성에 실패하거나 이전 버전 요청인 경우 기존 선물을 유지합니다.
+        if updated and completed and new_image:
+            Gift.objects.filter(reading_log_id=entry.pk).delete()
+    # -------------------수정 끝---------------------
     # 같은 revision이 여전히 pending일 때만 적용합니다. 타임아웃 뒤에 도착한 구버전 결과를 막습니다.
     # 새 그림을 확정한 뒤에만 이전 파일을 정리합니다. 작업권을 잃은 요청은 자신이 만든 파일만 지웁니다.
     obsolete = previous_image if updated and completed else new_image
@@ -328,8 +336,12 @@ def illustration(request, log_id):
             item.image.storage.delete(obsolete)
         except OSError:
             logger.warning("Illustration file cleanup failed for log %s", log_id)
-    item.refresh_from_db()
+    # -------------------수정 시작-------------------
+    # 기존 Gift가 삭제된 최신 DB 정보를 다시 조회합니다.
+    entry = owned_log(request, log_id)
     return Response(log_data(entry))
+    # -------------------수정 끝---------------------
+
 
 
 @api_view(["GET"])
