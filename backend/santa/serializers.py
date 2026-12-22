@@ -31,7 +31,8 @@ class LogInput(serializers.ModelSerializer):
     """독서록 필드를 모델에서 읽어 기본 길이, 필수 여부, 평가 선택값을 검사합니다."""
 
     request_id = serializers.UUIDField() #요청한 아이디랑 형식이 올바른지 검사해야댐 \
-    #UUID 형식이 머냐면??????????????????????????????????????
+    #UUID 형식이 머냐면? UUID(Universally Unique Identifier)는 거의 중복되지 않는 고유 식별번호라고해서... 독서록의 중복생성을 방지하자..
+    #이걸왜하냐면 독서록 저장버튼을 3번 눌러도 독서록은 하나만 생성되도록!
 
     class Meta:
         # ModelSerializer.Meta는 어느 모델과 필드를 요청에 사용할지 알려 주는 설정 클래스입니다.
@@ -43,9 +44,10 @@ class HitInput(serializers.Serializer):
     """실제 픽셀 대신 그림 너비·높이에 대한 0~1 비율을 받습니다."""
 
     x = serializers.FloatField(min_value=0, max_value=1) #0~1사이의 비율이라 일케 적는것이구..
-    y = serializers.FloatField(min_value=0, max_value=1)
-    revision = serializers.IntegerField(min_value=0, required=False)
-    #사용자가 클릭한 삽화의 버전이 나오고.. 
+    y = serializers.FloatField(min_value=0, max_value=1) #왜 이걸 쓰냐면 실제 픽셀좌표를쓰면 사용자마다 화면에 표시되는 이미지 크기가 다르기때문에
+    #이렇게 하면 화면 크기와 관계없이 동일한 위치를 표현할 수 있고 이를 좌표 정규화(Normalization)라고함..
+    revision = serializers.IntegerField(min_value=0, required=False) #minvalue는 그냥 최솟값0으로해줘서. 버전이 음수가 안나오도록!
+    #사용자가 클릭한 삽화의 버전이 나오고..             #required=False는 반드시 입력안해도 된다는 걸 의미..
 
 #자 여기서는 새로운 삽화를 다시 생성할건지 말건지
 class GenerateInput(serializers.Serializer):
