@@ -24,6 +24,9 @@ class Book(models.Model): #가챠를 통해 추천해주는 도서정보
 
     cover_image = models.ImageField(blank=True) #유효성 검사에서 빈 입력을 허용
     page_count = models.PositiveSmallIntegerField(null=True, blank=True) #null저장 허용하고, black도 가능~
+                # 책의 페이지는 음수가 아닌숫자, 매우 큰 숫자를 저장할 필요가 없음 = positive~~
+                # 그냥 IntegerField를 써도되기는함 .근데 그냥 일반 정수필드보다 더 디테일하게 잡아주면 불필요한 값의 저장을 방지할 수 있음.
+
 
     class Meta: #제목과 저자가 모두 동일한 도서는 중복 등록하지 못하도록 설정
         constraints = [models.UniqueConstraint(fields=["title", "author"], name="unique_catalog_book")]
@@ -64,15 +67,15 @@ class Illustration(models.Model):
     """독서록 한 건의 현재 삽화 파일, 생성 상태와 산타의 클릭 가능 영역입니다."""
 
     class Status(models.TextChoices):
-        PENDING = "pending"
-        DONE = "done"
-        FAILED = "failed"
+        PENDING = "pending" #생성중~~
+        DONE = "done" #생성완료
+        FAILED = "failed" #생성 실패
 
     # OneToOneField는 독서록당 그림 기록을 하나만 허용합니다. related_name 덕분에 log.illustration으로 찾습니다.
     reading_log = models.OneToOneField(ReadingLog, related_name="illustration", on_delete=models.CASCADE)
-    image = models.ImageField(upload_to="illustrations", blank=True)
+    image = models.ImageField(upload_to="illustrations", blank=True) #삽화가 아직 생성되지 않은 상태에서도 Illustration 객체를 만들 수 있어야 하기 때문에 true
     prompt = models.TextField(blank=True)
-    status = models.CharField(max_length=7, choices=Status.choices, default=Status.PENDING)
+    status = models.CharField(max_length=7, choices=Status.choices, default=Status.PENDING)#pending이 7글자로 제일 길기때문
     mode = models.CharField(max_length=4, default="demo")
     #YOLOE 구현 -삽화 속 산타의 위치는 단순 문자열이나 정수 하나로 표현하기 어렵기 때문에 JSONField를 사용!
     santa_bbox = models.JSONField(null=True, blank=True) #santa_bbox — 산타를 감싸는 사각형
