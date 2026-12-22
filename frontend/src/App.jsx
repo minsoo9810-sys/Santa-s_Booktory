@@ -251,7 +251,7 @@ export default function App() {
     try {
       // 서버에 독서록 저장을 요청
       requestId.current ||= newRequestId();
-      // ||=는 현재 값이 없을 때만 오른쪽을 계산해 대입합니다.
+      // ||=는 현재 값이 없을 때만 오른쪽을 계산해 대입합니다. 따라서 중복 저장을 방지합니다.
       const entry = await adapter.create({
         ...values,
         request_id: requestId.current,
@@ -298,32 +298,206 @@ export default function App() {
     const persisted = await adapter.save(book);
     if (currentConnection.current !== connection) return;
     // some은 조건을 만족하는 항목이 하나라도 있는지 검사합니다. 저장 요청을 반복해도 책등은 한 번만 추가합니다.
-    setSaved((old) => old.some(({ id }) => id === persisted.id) ? old : [persisted, ...old]);
+    setSaved((old) =>
+      old.some(({ id }) => id === persisted.id) ? old : [persisted, ...old],
+    );
     // .some() : 하나라도 조건을 만족하면 true
     showShelf(persisted.id);
-    setToast('읽고 싶은 책에 담았어요.');
+    setToast("읽고 싶은 책에 담았어요.");
   }
 
   async function removeBook(book) {
-    /* 선반에서 책 삭제가 완료될때까지 대기 */
+    /* 선반에서 책 삭제가 완료될때까지 대기 후 갱 */
     await adapter.remove(book);
     if (currentConnection.current !== connection) return;
     setSaved((old) => old.filter(({ id }) => id !== book.id));
-    setSelectedBook((current) => current === book.id ? null : current);
-    setToast('책장에서 뺐어요.');
+    setSelectedBook((current) => (current === book.id ? null : current));
+    setToast("책장에서 뺐어요.");
   }
 
+  function writeAbout(book) {
+    /* 선반에 담긴 책의 독서록을 바로 작성 */
+    requestId.current = null;   
+    setFormError("");
+    storeDraft({
+      ...emptyForm,
+      book_title: book.title,
+      book_author: book.author,
+    });
+    go("/write");
+  }
 
-
-
-
-
+  function switchSession(nextSession) {
+    /* 로그인, 로그아웃 등 세션 변경 시 기존 정보 초기화 후 새 세션으로 전환 */
+    const next = { adapter, session: nextSession };
+    currentConnection.current = next;
+    setForm(readDraft(draftKey(next)));
+    requestId.current = null;
+    setFormError("");
+    setJobs({});
+    setJobErrors({});
+    setLogs([]);
+    setSaved([]);
+    setGiftDialog(null);
+    setSelectedBook(null);
+    setLoadingLibrary(true);
+    setLibraryError("");
+    setConnection(next);
+    go(nextSession.username ? "/shelf" : "/");
+  }
 
   return (
     <>
-      {}
-      {}
-      {}
+      <div
+        className="app"
+        style={{
+          "--room-paper": `url("${asset("art/home-wallpaper.webp")}")`,
+          "--walnut-grain": `url("${asset("art/home-walnut.webp")}")`,
+        }}
+      >
+        <a
+          href="#main-content"
+          className="skip-link"
+          onClick={(evt) => {
+            evt.preventDefault();
+            main.current?.focus();
+          }}
+        >
+          본문으로
+        </a>
+        <Header page={page} username={session?.username} />
+        <main id="main-content" className="site-main" ref={main} tabIndex={-1}>
+          {connectionError && (
+            <div className="inner connection-alert" role="alert">
+              <p>서버에 연결하지 못했어요.</p>
+              <button
+                className="button outline"
+                onClick={() => {
+                  setConnectionError(false);
+                  setConnectionAttempt((prev) => prev + 1);
+                }}
+              >
+                다시 연결하기
+              </button>
+            </div>
+          )}
+          {!connection && !connectionError && (
+            <p className="inner room-status" role="status">
+              서재의 문을 여는 중이에요.
+            </p>
+          )}
+          {connection && (!signedIn || page === "account") && (
+            <AccountPage
+              key={session.username || "login"}
+              adapter={adapter}
+              session={session}
+              onSession={switchSession}
+            />
+          )}
+          {signedIn && page === "write" && (
+            <WritePage
+              form={form}
+              setField={setField}
+              submit={submit}
+              busy={submitting}
+              error={formError}
+            />
+          )}
+          {signedIn && page === "shelf" && !loadingLibrary && !libraryError && (
+            <ShelfPage
+              entries={logs}
+              books={saved}
+              selectedId={selectedBook}
+              selectBook={setSelectedBook}
+              removeBook={removeBook}
+              writeAbout={writeAbout}
+            />
+          )}
+          {signedIn && activeLog && (
+            <LogPage
+              key={activeLog.id}
+              entry={activeLog}
+              locked={activeJob}
+              error={jobError}
+              generate={(regenerate) => generate(activeLog, regenerate)}
+              openGift={(hit) =>
+                setGiftDialog({
+                  id: activeLog.id,
+                  hit: hit && {
+                    ...hit,
+                    revision: activeLog.illustration.revision,
+                  },
+                })
+              }
+            />
+          )}
+          {signedIn &&
+            (page === "log" || page === "shelf") &&
+            loadingLibrary &&
+            !activeLog && (
+              <p className="inner room-status" role="status">
+                책장과 액자들을 불러오는 중이에요.
+              </p>
+            )}
+          {signedIn &&
+            (page === "log" || page === "shelf") &&
+            libraryError &&
+            !activeLog && (
+              <p className="inner room-status error" role="alert">
+                {libraryError}
+              </p>
+            )}
+          {signedIn &&
+            page === "log" &&
+            !activeLog &&
+            !loadingLibrary &&
+            !libraryError && (
+              <div className="inner room-status">
+                <p>독서록을 찾을 수 없어요.</p>
+                <a className="button outline" href="#/shelf">
+                  내 책장
+                </a>
+              </div>
+            )}
+          {signedIn && !["write", "account", "shelf", "log"].includes(page) && (
+            <div className="inner room-status">
+              <p>찾으시는 페이지가 없어요.</p>
+              <a className="button outline" href="#/shelf">
+                내 책장
+              </a>
+            </div>
+          )}
+        </main>
+        {giftEntry && (
+          <GiftDialog
+            key={giftEntry.id}
+            gift={giftEntry.gift}
+            alreadySaved={saved.some(
+              (book) => book.id === giftEntry.gift?.book.id,
+            )}
+            reveal={() =>
+              updateGift(giftEntry, adapter.draw(giftEntry.id, giftDialog.hit))
+            }
+            redraw={() =>
+              updateGift(
+                giftEntry,
+                adapter.redraw(giftEntry.id, giftEntry.gift.revision),
+              )
+            }
+            save={() => saveGift(giftEntry.gift.book)}
+            showShelf={() => showShelf(giftEntry.gift.book.id)}
+            close={() => setGiftDialog(null)}
+          />
+        )}
+        <div className={toast ? "toast" : "sr-only"} role="status">
+          {toast && (
+            <>
+              <Icon name="check" size={18} />
+              {toast}
+            </>
+          )}
+        </div>
+      </div>
     </>
-  );
+  ); // tabIndex는 탭키 허용 여부. -1은 탭키 비허용. giftDialog는 팝업이므로 직접 서버를 건드리지 않도록 콜백 함수를 전달
 }
