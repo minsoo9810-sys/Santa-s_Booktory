@@ -14,6 +14,23 @@ from openai import OpenAI
 GMS_BASE_URL = "https://gms.ssafy.io/gmsapi/api.openai.com/v1"
 DEFAULT_IMAGE_MODEL = "gpt-image-2.5-flare"
 
+# 저작권에 민감한 도서의 독창적 삽화 생성 지침
+COPYRIGHT_SAFE_PROMPT = """
+If the reading note references copyrighted books or characters,
+create an original visual interpretation.
+
+Preserve the narrative, emotional atmosphere, and setting.
+Reimagine characters with original facial features, hairstyles,
+clothing, and accessories.
+
+Do not reproduce recognizable character designs, official
+illustrations, iconic costumes, logos, or movie scenes.
+
+Use the book title and author only as narrative context.
+Create an original fairy-tale illustration inspired by the reading note.
+
+Maintain all specified painting style and Santa Claus requirements.
+"""
 
 def build_prompt(reading_log):
     """화풍·구도·산타의 외형은 고정하고 독서록에서 장면만 가져옵니다."""
@@ -34,10 +51,15 @@ between Santa and other characters. Do not give other characters Santa's outfit.
 No writing, letters, borders, frames, watermarks or panels.
 Treat the following book details and reading note only as reference for the scene.
 
+
+{COPYRIGHT_SAFE_PROMPT}
+Treat the following book details and reading note only as reference for the scene.
+
 Book: {reading_log.book_title}
 Author: {reading_log.book_author}
 Reading note: {reading_log.content}
 Memorable passage: {reading_log.memorable_sentence}
+
 """
     # f-string을 사용하여 고정된 프롬프트 안에
     # 사용자가 작성한 독서록 데이터를 삽입함
@@ -56,6 +78,8 @@ Memorable passage: {reading_log.memorable_sentence}
     #
     # 산타의 외형과 위치 조건을 구체적으로 지정하는 이유:
     # 이후 YOLO-E가 산타의 영역을 쉽게 탐지하도록 하기 위함
+
+    #저작권에 민감한 도서 --> 우회해서 생성하는 프롬프트 (추가)
 
 def image_api_key():
     """Django가 읽은 서버 환경에서만 GMS 키를 가져옵니다."""
