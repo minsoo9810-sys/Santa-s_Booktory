@@ -43,7 +43,7 @@ function updateIllustration(entries, result) {
   /* 삽화 요청 후 만들어진 그림을 독서록 객체의 illustration의 value로 할당한다. */
   return entries.map((entry) =>
     entry.id === result.id
-      ? { ...entry, illustration: result.illustration }
+      ? { ...entry, illustration: result.illustration, gift: result.gift, }
       : entry,
   );
 }
