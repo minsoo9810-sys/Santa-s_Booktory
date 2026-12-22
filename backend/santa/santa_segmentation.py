@@ -12,16 +12,25 @@ _inference_lock = Lock()        # AI 모델 추론 작업에 사용할 잠금 �
 
 # YOLO-E가 산타로 인식해야 하는 대상 = 텍스트를 이용해 탐지 대상을 지정할 수 있음
 
-SANTA_CLASSES = ["Santa Claus", "person wearing a red Santa suit and a white beard"] #산타를 지금 빨간 산타복과 흰 수염을 가진 사람으로 지정
+SANTA_CLASSES = ["Santa Claus", "person wearing a red Santa suit and a white beard",
+                                #산타를 지금 빨간 산타복과 흰 수염을 가진 사람으로 지정
+
+    # 옆모습 산타
+    "side view of Santa Claus",
+    "Santa Claus in profile",
+
+    # 뒷모습 산타
+    "back view of Santa Claus",] 
+
 OTHER_CLASSES = ["child", "young prince", "person in winter clothes"]
 #산타와 구별하는 다른 일반 등장인물 = 아이, 어린 왕자, 겨울 옷 입은 사람 등...
 
 # 전체 이미지에서 산타를 탐지했을 때 결과를 바로 채택할 신뢰도 기준
-FULL_IMAGE_CONFIDENT = 0.35
+FULL_IMAGE_CONFIDENT = 0.50 #0.35-->0.50
 # 이미지를 잘라 확대 탐지할 때 사용할 신뢰도 기준
-TILE_CONFIDENCE = 0.40
+TILE_CONFIDENCE = 0.30 #0.40-->0.30 
 # 원본 이미지의 가로와 세로를 각각 64% 크기로 자름 = 네 구역이 서로 겹치도록 하기 위한 설정...
-TILE_FRACTION = 0.64
+TILE_FRACTION = 0.64 #0.64-->0.60 
 
 # 3. load_santa_model() : YOLO-E 모델 불러오기
 @cache
