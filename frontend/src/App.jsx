@@ -43,7 +43,7 @@ function updateIllustration(entries, result) {
   /* 삽화 요청 후 만들어진 그림을 독서록 객체의 illustration의 value로 할당한다. */
   return entries.map((entry) =>
     entry.id === result.id
-      ? { ...entry, illustration: result.illustration, gift: result.gift, }
+      ? { ...entry, illustration: result.illustration, gift: result.gift }
       : entry,
   );
 }
@@ -317,7 +317,7 @@ export default function App() {
 
   function writeAbout(book) {
     /* 선반에 담긴 책의 독서록을 바로 작성 */
-    requestId.current = null;   
+    requestId.current = null;
     setFormError("");
     storeDraft({
       ...emptyForm,
@@ -345,7 +345,8 @@ export default function App() {
     setConnection(next);
     // ------------------- 수정: 로그아웃 시 로그인 화면으로 이동 -------------------
     go(nextSession.username ? "/shelf" : "/account");
-    // ------------------- 수정 끝 -------------------  }
+    // ------------------- 수정 끝 -------------------
+  }
 
   // ------------------- 수정: 최초 비로그인 접속 시 인형극 랜딩페이지 -------------------
   // Vite의 publicDir가 ../shared/public이므로 해당 HTML은 BASE_URL 아래에 제공됩니다.
@@ -366,7 +367,6 @@ export default function App() {
     );
   }
   // ------------------- 수정 끝 -------------------
-
 
   return (
     <>
@@ -416,7 +416,9 @@ export default function App() {
               session={session}
               onSession={switchSession}
               initialRegister={page === "register"}
-              onAuthModeChange={(register) => go(register ? "/register" : "/account")}
+              onAuthModeChange={(register) =>
+                go(register ? "/register" : "/account")
+              }
             />
           )}
           {/* ------------------- 수정 끝 ------------------- */}

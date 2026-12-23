@@ -22,7 +22,7 @@ SANTA_CLASSES = ["Santa Claus", "person wearing a red Santa suit and a white bea
     # 뒷모습 산타
     "back view of Santa Claus",] 
 
-OTHER_CLASSES = ["child", "young prince", "person in winter clothes"]
+OTHER_CLASSES = ["child", "young prince", "person in winter clothes", "woman", "woman in Santa outfit", "clean-shaven man"]
 #산타와 구별하는 다른 일반 등장인물 = 아이, 어린 왕자, 겨울 옷 입은 사람 등...
 
 # 전체 이미지에서 산타를 탐지했을 때 결과를 바로 채택할 신뢰도 기준
