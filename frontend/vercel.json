@@ -1,12 +1,15 @@
 {
-  "rewrites": [
+  "routes": [
     {
-      "source": "/api/:path*",
-      "destination": "https://santa-sbooktory-production.up.railway.app/api/:path*"
+      "src": "/api/(.*)",
+      "dest": "https://santa-sbooktory-production.up.railway.app/api/$1"
     },
     {
-      "source": "/media/:path*",
-      "destination": "https://santa-sbooktory-production.up.railway.app/media/:path*"
+      "src": "/media/(.*)",
+      "dest": "https://santa-sbooktory-production.up.railway.app/media/$1"
+    },
+    {
+      "handle": "filesystem"
     }
   ]
 }
