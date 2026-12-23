@@ -4,9 +4,6 @@ import { WishShelf } from '../components/WishShelf';
 
 export function ShelfPage({ entries, books, selectedId, selectBook, removeBook, writeAbout }) {
     return (<><div className="inner shelf-page">
-        <div>
-            <h1>서재</h1>
-        </div>
         <WishShelf books={books} selectedId={selectedId} selectBook={selectBook} removeBook={removeBook} writeAbout={writeAbout}/>
         <Gallery entries={entries}/>
         </div></>) 
