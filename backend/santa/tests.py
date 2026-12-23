@@ -340,37 +340,81 @@ class ImageRequestTests(SimpleTestCase):
 
 
 class SantaSearchTests(SimpleTestCase):
-    """모델을 불러오는 대신 정해진 탐지 응답을 넣어 전체 검사와 확대의 전환을 검증합니다."""
 
-    def test_confident_result_skips_tiles(self):
-        """전체 그림에서 신뢰도가 높으면 한 번의 추론으로 끝나는지 확인합니다."""
+    def test_multiple_santas_and_duplicate_removal(self):
+        from .santa_segmentation import _merge_candidates, contains
+
+        a = [[[0.1, 0.1], [0.3, 0.1], [0.3, 0.4], [0.1, 0.4]]]
+        b = [[[0.6, 0.1], [0.8, 0.1], [0.8, 0.4], [0.6, 0.4]]]
+
+        first = dict(
+            is_santa=True, score=0.8, strong=True, view=0,
+            box=[0.1, 0.1, 0.3, 0.4], polygons=a
+        )
+
+        second = dict(
+            is_santa=True, score=0.7, strong=True, view=0,
+            box=[0.6, 0.1, 0.8, 0.4], polygons=b
+        )
+
+        duplicate = {**first, "view": 1, "score": 0.6}
+
+        result = _merge_candidates([first, second, duplicate])
+
+        self.assertEqual(result, [a, b])
+        self.assertTrue(contains(result, 0.2, 0.2))
+        self.assertTrue(contains(result, 0.7, 0.2))
+        self.assertFalse(contains(result, 0.45, 0.2))
+        self.assertTrue(contains(a, 0.2, 0.2))
+
+    def test_weak_detection_needs_second_view_and_negative_veto(self):
+        from .santa_segmentation import _merge_candidates
+
+        mask = [[[0.1, 0.1], [0.3, 0.1], [0.3, 0.4]]]
+
+        candidate = dict(
+            is_santa=True, score=0.25, strong=False, view=0,
+            box=[0.1, 0.1, 0.3, 0.4], polygons=mask
+        )
+
+        corroborated = {**candidate, "view": 1}
+
+        other = {
+            **candidate,
+            "is_santa": False,
+            "score": 0.6,
+            "view": 2
+        }
+
+        self.assertEqual(_merge_candidates([candidate]), [])
+        self.assertEqual(
+            _merge_candidates([candidate, corroborated]), [mask]
+        )
+        self.assertEqual(
+            _merge_candidates([candidate, corroborated, other]), []
+        )
+
+    def test_always_checks_tiles(self):
         from PIL import Image
-
         from .santa_segmentation import detect_santa
 
         image = Image.new("RGB", (100, 80))
-        polygon = [[[0.2, 0.3], [0.4, 0.3], [0.4, 0.7]]]
-        with patch("santa.santa_segmentation.load_santa_model") as load, patch(
-            "santa.santa_segmentation._find_candidate", return_value=(0.8, polygon),
-        ):
-            self.assertEqual(detect_santa(image), polygon)
-        load.return_value.predict.assert_called_once()
-        self.assertEqual(load.return_value.predict.call_args.kwargs["imgsz"], 768)
 
-    def test_tiles_keep_origin_in_original_image(self):
-        """낮은 점수일 때 네 구역을 검사하고, 구역의 원본 시작점을 좌표 변환에 넘기는지 확인합니다."""
-        from PIL import Image
+        with patch(
+            "santa.santa_segmentation.load_santa_model"
+        ) as load, patch(
+            "santa.santa_segmentation._find_candidates",
+            return_value=[]
+        ) as find:
 
-        from .santa_segmentation import detect_santa
+            load.return_value.predict.side_effect = [
+                ["whole"],
+                ["a", "b", "c", "d"]
+            ]
 
-        image = Image.new("RGB", (100, 80))
-        strong = [[[0.54, 0.47], [0.8, 0.5], [0.7, 0.65]]]
-        with patch("santa.santa_segmentation.load_santa_model") as load, patch(
-            "santa.santa_segmentation._find_candidate",
-            side_effect=[(0.21, []), None, None, None, (0.71, strong)],
-        ) as candidate:
-            predict = load.return_value.predict
-            predict.side_effect = [["whole"], ["top-left", "top-right", "bottom-left", "bottom-right"]]
-            self.assertEqual(detect_santa(image), strong)
-        self.assertEqual(len(predict.call_args.kwargs["source"]), 4)
-        self.assertEqual(candidate.call_args.args, ("bottom-right", (100, 80), (36, 29)))
+            self.assertEqual(detect_santa(image), [])
+            self.assertEqual(find.call_count, 5)
+            self.assertEqual(
+                find.call_args.args,
+                ("d", (100, 80), (36, 29))
+            )
