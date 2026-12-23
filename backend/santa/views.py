@@ -7,6 +7,7 @@ models.py로 DB를 읽거나 쓴 뒤 serializers.py가 만든 데이터를 응�
 
 import json # JSON 문자열을 Python 데이터로 변환하는 라이브러리
 import logging
+import socket
 from datetime import timedelta
 from io import BytesIO
 from uuid import uuid4
@@ -17,7 +18,7 @@ from django.contrib.auth.hashers import make_password # 비밀번호 해시 생�
 from django.contrib.auth.password_validation import validate_password   # 비밀번호가 Django의 보안 조건을 충족하는지 검사
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import F
 from django.http import FileResponse, Http404   # FileResponse : 파일을 HTTP 응답으로 전달
 from django.middleware.csrf import get_token   # CSRF 토큰 생성 및 조회
@@ -427,6 +428,66 @@ def illustration_image(request, log_id):
 # │   ├── draw_gift() = 최초 가챠를 실행시킴.. 산타클릭을 하고 좌표 검증 -> 도서나 메세지 랜덤 추출, --> DB저장까지
 # │   └── redraw_gift() = 가챠를 다시 뽑도록, 버전확인 후 기존 도서를 제외한 랜덤 추출을 다시 실행 --> Gift갱신까지.
 
+def _pick_gift_catalog(exclude_book_id=None):
+    """필요할 때만 현재 요청의 DB에 누락된 카탈로그 항목을 추가합니다.
+
+    기존 도서·명언·선물·독서록은 수정하거나 삭제하지 않습니다.
+    반드시 draw_gift/redraw_gift의 검증이 끝난 뒤 호출합니다.
+    """
+    def pick():
+        books = Book.objects.all()
+        if exclude_book_id is not None:
+            books = books.exclude(pk=exclude_book_id)
+        return books.order_by("?").first(), Message.objects.order_by("?").first()
+
+    book, message = pick()
+    if book is not None and message is not None:
+        return book, message
+
+    # 정보는 서버 로그에만 남기며 사용자/세션 정보는 기록하지 않습니다.
+    logger.warning(
+        "Gift catalog missing: host=%s db=%s books=%s messages=%s exclude=%s",
+        socket.gethostname(), connection.settings_dict["NAME"],
+        Book.objects.count(), Message.objects.count(), exclude_book_id,
+    )
+    try:
+        # 외부 atomic 블록 내부에 savepoint를 두어 로딩 실패 시 부분 적재를 롤백합니다.
+        with transaction.atomic():
+            catalog = json.loads(
+                (settings.SHARED_DIR / "catalog.json").read_text(encoding="utf-8")
+            )
+            if book is None:
+                for item in catalog["books"]:
+                    defaults = {
+                        "topic": item["topic"],
+                        "category": item["category"],
+                        "description": item["description"],
+                        "cover_image": item["cover"],
+                    }
+                    if "page_count" in item:
+                        defaults["page_count"] = item["page_count"]
+                    Book.objects.get_or_create(
+                        title=item["title"], author=item["author"], defaults=defaults,
+                    )
+            if message is None:
+                for content in catalog["messages"]:
+                    Message.objects.get_or_create(content=content)
+            book, message = pick()
+            # 한쪽이라도 여전히 없으면 부분 복구를 확정하지 않습니다.
+            if book is None or message is None:
+                raise ValueError("No eligible gift catalog entries after recovery")
+    except (OSError, ValueError, KeyError, TypeError, IntegrityError):
+        logger.exception("Gift catalog recovery failed")
+        return None, None
+
+    logger.warning(
+        "Gift catalog recovered: host=%s db=%s books=%s messages=%s",
+        socket.gethostname(), connection.settings_dict["NAME"],
+        Book.objects.count(), Message.objects.count(),
+    )
+    return book, message
+
+
 @api_view(["POST"])
 @transaction.atomic
 def draw_gift(request, log_id):
@@ -460,8 +521,7 @@ def draw_gift(request, log_id):
     # order_by("?"): DB 데이터를 무작위 순서로 정렬
     # first(): 그중 첫 번째 데이터 가져오기
 
-    book = Book.objects.order_by("?").first()
-    message = Message.objects.order_by("?").first()
+    book, message = _pick_gift_catalog()
 
 
     # DB에 추천 도서나 메시지가 없는 경우
@@ -503,8 +563,7 @@ def redraw_gift(request, log_id):
     # exclude(): 현재 추천받은 도서를 제외
     # order_by("?"): 나머지 도서를 무작위로 정렬
     # first(): 그중 첫 번째 도서를 선택
-    book = Book.objects.exclude(pk=gift.book_id).order_by("?").first()
-    message = Message.objects.order_by("?").first()
+    book, message = _pick_gift_catalog(exclude_book_id=gift.book_id)
 
     if book is None or message is None: #추천할 다른 도서 또는 메시지가 없다면 프론트엔드에 오류 메시지 반환
         return Response({"detail": "다시 추천하려면 다른 도서를 먼저 적재해 주세요."}, status=503)
