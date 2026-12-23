@@ -51,7 +51,9 @@ Maintain all specified visual style and Santa Claus requirements.
 
 
 RENAISSANCE_STYLE_PROMPT = """
-Best suited to solemn, reflective, historical, or quietly magical scenes.
+The primary and default visual style.
+Best suited to general narratives, historical scenes,
+philosophical reflections, human emotions, or quietly magical scenes.
 Paint in a late-medieval to early-Renaissance style, drawing on
 15th-century illuminated manuscripts and painted panels.
 Use delicate contours, layered egg-tempera brushwork, muted lapis and
@@ -59,19 +61,22 @@ ochre, vermilion accents, and warm light against deep indigo shadows.
 """
 
 WOOL_FELT_STYLE_PROMPT = """
-Best suited to warm, playful, cozy, or intimate scenes involving
-friendship, family, everyday wonder, or gentle adventure.
+Choose when warmth, playfulness, innocence, humor, friendship,
+family, or cozy charm strongly defines the scene.
 Photograph a handcrafted miniature diorama made from needle-felted wool.
 Use rounded figures, visible wool fibers, soft practical lighting, and
 a gently blurred background. Keep Santa and the main characters sharp.
 """
 
 RENAISSANCE_STAINED_GLASS_STYLE_PROMPT = """
-Best suited to dramatic, mythic, symbolic, or transformative scenes
-with strong contrasts and clear character silhouettes.
-Render the scene as a Renaissance-inspired stained-glass window.
-Use luminous jewel-toned glass, textured panes, dark lead lines,
-and gold accents. Use the lead lines to separate forms inside the scene.
+Choose when mythology, powerful visual symbolism, surreal imagery,
+or highly dramatic and symbolic imagery strongly defines the scene.
+Render the entire scene as a full-bleed stained-glass artwork.
+Construct all characters, including Santa, and all scenery from
+distinct pieces of luminous colored glass.
+Use rich jewel-toned glass, textured panes, bold dark lead lines,
+transmitted light, and subtle gold accents.
+Do not render the scene as an ordinary Renaissance painting.
 """
 
 
@@ -81,8 +86,14 @@ def build_prompt(reading_log):
 
 Read the book details, reading note, and memorable passage below.
 Choose one concrete scene that captures the reading note's main emotion.
+
 Select exactly one of the three visual styles based on that scene's
-mood, action, and imagery. Use these descriptions as guidance.
+mood, action, and imagery.
+
+Renaissance painting is the primary and default style.
+Choose an alternative style only when its distinctive qualities
+clearly make it more suitable for the selected scene.
+If multiple styles are equally suitable, choose Renaissance painting.
 
 A. Early Renaissance painting
 {RENAISSANCE_STYLE_PROMPT}
@@ -90,12 +101,13 @@ A. Early Renaissance painting
 B. Needle-felted wool photograph
 {WOOL_FELT_STYLE_PROMPT}
 
-C. Renaissance-inspired stained glass
+C. Stained-glass artwork
 {RENAISSANCE_STAINED_GLASS_STYLE_PROMPT}
 
 Apply the chosen style consistently to the entire image.
-Show a single scene with a unified composition. Do not mix styles or
-create a collage, comparison, or multiple panels.
+Show a single scene with a unified composition.
+Do not mix styles or create a collage, comparison, or separate scenes.
+Internal glass panes and lead lines are allowed in stained-glass artwork.
 
 Add one clearly recognizable Santa Claus as a separate character.
 Santa wears a red winter cap and red coat with white trim and has a
@@ -103,7 +115,8 @@ full white beard. Show his entire silhouette, including boots.
 Keep him unobstructed, fully inside the image, and approximately
 one quarter to one third of the image height. Keep his outline
 separate from other characters. Do not dress other characters as Santa.
-Do not include text, labels, borders, frames, or watermarks.
+Do not include text, labels, external decorative borders,
+external frames, or watermarks.
 
 {COPYRIGHT_SAFE_PROMPT}
 
