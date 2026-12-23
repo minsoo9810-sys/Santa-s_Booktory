@@ -215,7 +215,9 @@ def generate_live(item, entry): #실제로 AI삽화를 생성하고 yoloe로 위
     try:
         # GMS API를 호출하여 실제 삽화 생성
         # 이미지가 바이트 데이터 형태로 반환됨
+        print(f"[illustration {entry.pk}] GMS start", flush=True)
         image_bytes = generate_illustration(item.prompt)
+        print(f"[illustration {entry.pk}] GMS complete", flush=True)
         # BytesIO는 메모리의 바이트를 파일처럼 읽게 합니다. RGB 사본은 with가 이미지를 닫은 뒤에도 남습니다.
         with Image.open(BytesIO(image_bytes)) as image:        # BytesIO: 바이트 데이터를 파일처럼 사용할 수 있게 함
             rgb = image.convert("RGB")                      # YOLOE에 전달하기 위해 RGB 이미지로 변환
@@ -255,6 +257,7 @@ def generate_live(item, entry): #실제로 AI삽화를 생성하고 yoloe로 위
 #생성된 이미지 파일 저장하자 ~~~~~~~~~~~~~~~~~~~~~~~~~
     # save=False는 파일만 먼저 저장합니다. DB 반영은 현재 요청이 생성권을 갖고 있는지 확인한 뒤 합니다.
     item.image.save(f"{uuid4().hex}.png", ContentFile(image_bytes), save=False)
+    print(f"[illustration {entry.pk}] image saved", flush=True)
         # UUID를 사용하여 중복되지 않는 파일명 생성 #contentFile으로 이미지 바이트를 장고에서 저장가능한 파일 객체로 바꾸기. #false는 아직 DB에는 X
 
     # 삽화를 다시 생성하면 산타 위치도 달라지므로
@@ -265,7 +268,9 @@ def generate_live(item, entry): #실제로 AI삽화를 생성하고 yoloe로 위
     #이제 YOLOE~~~~~~~
     try:
         # 후보가 없으면 detect_santa는 빈 배열을 돌려줍니다. DB에는 없는 좌표를 null로 통일합니다.
-        item.santa_polygon = detect_santa(rgb) or None    #산타윤곽선 좌표 반환받거나 none
+        print(f"[illustration {entry.pk}] YOLOE start", flush=True)
+        item.santa_polygon = detect_santa(rgb) or None
+        print(f"[illustration {entry.pk}] YOLOE complete", flush=True)    #산타윤곽선 좌표 반환받거나 none
         if item.santa_polygon: #윤곽선 정상적 탐지했다면
             item.santa_bbox = bounds(item.santa_polygon) #사각형 좌표를 계산한다.
         else:
@@ -390,6 +395,7 @@ def illustration(request, log_id): #삽화의 최초 생성, 다시 생성, 실�
     # -------------------수정 시작-------------------
     # 기존 Gift가 삭제된 최신 DB 정보를 다시 조회합니다.
     entry = owned_log(request, log_id)
+    print(f"[illustration {log_id}] DB status={entry.illustration.status}, issue={entry.illustration.issue}", flush=True)
     return Response(log_data(entry)) #프론트엔드에 반환
     # -------------------수정 끝---------------------
 

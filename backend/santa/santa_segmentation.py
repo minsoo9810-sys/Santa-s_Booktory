@@ -89,6 +89,7 @@ max_det 10 -> 30
 import os       # 환경변수에서 YOLO-E 모델 설정을 가져오기 위해 사용
 from functools import cache # 함수의 실행 결과를 기억해 두는 기능(cache) 그래서 yoloE모델을 요청마다 다시 불러오지않도록
 from threading import Lock #Lock은 여러 요청이 동시에 동일한 ai 모델을 사용하는 것을 방지
+from pathlib import Path
 
 _inference_lock = Lock()        # AI 모델 추론 작업에 사용할 잠금 객체
 
@@ -123,11 +124,26 @@ def load_santa_model():
     @cache는 이미 만들어 둔 모델 객체를 다음 호출에서도 반환하는 데코레이터입니다.
     set_classes에 적는 문구는 YOLO‑E가 찾을 대상을 텍스트로 지정하는 프롬프트입니다.
     """
+    import torch
     from ultralytics import YOLOE
 
-    model = YOLOE(os.getenv("YOLOE_WEIGHTS", "yoloe-26s-seg.pt"))  # 환경변수 YOLOE_WEIGHTS에서 모델 파일 이름 조회 - 별도 설정이 없다면 yoloe-26s-seg.pt 사용
-    # 산타와 일반 인물에 서로 다른 클래스 이름을 부여해 왕자나 아이도 별도 후보로 비교합니다.
-    model.set_classes(SANTA_CLASSES + OTHER_CLASSES)
+    if os.getenv("YOLOE_DEVICE", "cpu").lower() == "cpu":
+        torch.set_num_threads(max(1, int(os.getenv("YOLOE_CPU_THREADS", "2"))))
+
+    model = YOLOE(os.getenv("YOLOE_WEIGHTS", "yoloe-26s-seg.pt"))
+    classes = SANTA_CLASSES + OTHER_CLASSES
+
+    # 텍스트 임베딩은 현재 가중치와 클래스 문구로 미리 생성한 결과입니다.
+    # 배포 서버에서는 242 MiB MobileCLIP 가중치의 다운로드/로딩을 피합니다.
+    prompt_cache = Path(__file__).with_name("santa_prompts.npz")
+    if prompt_cache.is_file():
+        model.load_prompt_embeddings(prompt_cache)
+        names = list(model.names.values()) if isinstance(model.names, dict) else list(model.names)
+        if names != classes:
+            raise ValueError("santa_prompts.npz does not match the current classes; regenerate it.")
+    else:
+        # 개발 환경에서 캐시 없이 실험할 때에는 기존 동작 유지.
+        model.set_classes(classes)
     return model
 
 
@@ -281,22 +297,20 @@ def detect_santa(rgb): #RGB는 View.py에서 전달받은 이미지를 의미
         # candidate[0] : 신뢰도
         # candidate[1] : 윤곽선 좌표
 
-        tiles = _image_tiles(rgb)        # 원본 이미지를 겹치는 네 구역으로 분할
-        origins, images = zip(*tiles)        # origins : 네 구역의 시작 좌표, images = 4구역의 이미지
-        # 리스트를 넘겨 네 장을 한 묶음으로 추론합니다. 확대에서 잘못된 대상을 채택하지 않도록 기준을 높입니다.
-        predictions = model.predict(source=list(images), imgsz=768, conf=max(confidence, TILE_CONFIDENCE), **options)
-        # imgsz=640:
-        # 각 구역의 모델 추론 입력 크기
-        
-        # conf=max(confidence, TILE_CONFIDENCE):
-        # 확대 탐지 시 최소 0.40의 신뢰도 요구
-        
-        # 확대 과정에서 잘못된 대상을
-        # 산타로 판단할 가능성을 줄이기 위함
-    for origin, result in zip(origins, predictions): #자 이제 신뢰도가 가장 높은 산타를 출력하자(시작좌표,탐지결과 짝지어 검사)
-        alternative = _find_candidate(result, rgb.size, origin) #현재구역에서 찾자
-        if alternative and (candidate is None or alternative[0] > candidate[0]): #기존 후보가 없거나 새로운 후보의 신뢰도가 더 높으면 새로운 후보를 최종 후보로 변경한다
-            candidate = alternative
+        # 전체 검사 결과의 Tensor를 메모리에서 먼저 해제합니다.
+        del whole
+
+        # 5개 확대 구역을 한꺼번에 추론하면 RAM 사용량이 크게 증가합니다.
+        # 같은 입력 크기와 conf를 유지하면서 한 장씩 추론·검증·해제합니다.
+        for origin, tile in _image_tiles(rgb):
+            result = model.predict(
+                source=tile, imgsz=768,
+                conf=max(confidence, TILE_CONFIDENCE), **options
+            )[0]
+            alternative = _find_candidate(result, rgb.size, origin)
+            if alternative and (candidate is None or alternative[0] > candidate[0]):
+                candidate = alternative
+            del result
     return candidate[1] if candidate else []
 #최종 후보가 있으면 윤곽선 좌표를 반환하고 후보가 없으면 빈 리스트를 반환한다.
 
