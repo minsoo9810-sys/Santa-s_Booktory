@@ -471,3 +471,73 @@ input::placeholder, textarea::placeholder { color: #77766c; }
   .delivery-drop { opacity: 1; top: 74%; }
   .delivery-caption .delivery-toggle { display: none; }
 }
+
+/* 갤러리 내보내기 */
+.export-gallery {
+  width: min(100%, 1130px);
+  margin: 32px auto;
+  text-align: center;
+}
+
+.export-toggle {
+  width: fit-content;
+  margin: 0 auto;
+  cursor: pointer;
+  list-style: none;
+}
+
+.export-toggle::-webkit-details-marker {
+  display: none;
+}
+
+.export-toolbar {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 24px 0;
+}
+
+.export-preview {
+  padding: clamp(16px, 3vw, 36px);
+  background-color: var(--surface);
+  background-image:
+    radial-gradient(ellipse at 62% 2%, #fff2dacc, #ead2ad6b),
+    var(--room-paper);
+  background-size: cover, 420px auto;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  text-align: center;
+}
+
+.export-preview h2 {
+  font-family: var(--serif);
+  margin-bottom: 24px;
+}
+
+/* 마지막 행까지 가운데 정렬 */
+.export-grid {
+  --export-gap: clamp(16px, 3vw, 36px);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--export-gap);
+}
+
+.export-grid > li {
+  flex: 0 0 calc((100% - 2 * var(--export-gap)) / 3);
+}
+
+@media (max-width: 800px) {
+  .export-grid > li {
+    flex-basis: calc((100% - var(--export-gap)) / 2);
+  }
+}
+
+@media (max-width: 370px) {
+  .export-grid > li {
+    flex-basis: 100%;
+  }
+}

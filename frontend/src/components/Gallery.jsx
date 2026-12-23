@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { asset, reactions, shortDate } from "../data";
 import { Icon } from "./Icon";
+import { ExportGallery } from "./ExportGallery";
 
 function GalleryArtwork({ illustration, title, frame }) {
   // 이미지 로딩에 실패했을 때 같은 틀 안에 텍스트를 표시합니다. lazy는 화면 가까이에서만 다운로드합니다.
@@ -77,6 +78,7 @@ export function Gallery({ entries }) {
           <p>독서록을 쓰면 삽화가 이곳에 걸려요.</p>
         </div>
       )}
+      <ExportGallery entries={entries} />
     </section>
   );
 }
