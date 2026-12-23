@@ -343,8 +343,30 @@ export default function App() {
     setLoadingLibrary(true);
     setLibraryError("");
     setConnection(next);
-    go(nextSession.username ? "/shelf" : "/");
+    // ------------------- 수정: 로그아웃 시 로그인 화면으로 이동 -------------------
+    go(nextSession.username ? "/shelf" : "/account");
+    // ------------------- 수정 끝 -------------------  }
+
+  // ------------------- 수정: 최초 비로그인 접속 시 인형극 랜딩페이지 -------------------
+  // Vite의 publicDir가 ../shared/public이므로 해당 HTML은 BASE_URL 아래에 제공됩니다.
+  if (connection && !signedIn && route.length === 0) {
+    return (
+      <iframe
+        src={`${import.meta.env.BASE_URL}Santa_Booktory_Tutorial.html`}
+        title="산타의 서재 소개"
+        style={{
+          position: "fixed",
+          inset: 0,
+          width: "100%",
+          height: "100%",
+          border: "none",
+          display: "block",
+        }}
+      />
+    );
   }
+  // ------------------- 수정 끝 -------------------
+
 
   return (
     <>
@@ -386,14 +408,18 @@ export default function App() {
               서재의 문을 여는 중이에요.
             </p>
           )}
+          {/* ------------------- 수정: #/register 접근 시 회원가입 화면부터 표시 ------------------- */}
           {connection && (!signedIn || page === "account") && (
             <AccountPage
-              key={session.username || "login"}
+              key={session.username || page}
               adapter={adapter}
               session={session}
               onSession={switchSession}
+              initialRegister={page === "register"}
+              onAuthModeChange={(register) => go(register ? "/register" : "/account")}
             />
           )}
+          {/* ------------------- 수정 끝 ------------------- */}
           {signedIn && page === "write" && (
             <WritePage
               form={form}

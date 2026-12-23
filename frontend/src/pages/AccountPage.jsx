@@ -4,8 +4,10 @@ import { useState } from "react";
 import { asset } from "../data";
 import { Icon } from "../components/Icon";
 
-export function AccountPage({ adapter, session, onSession }) {
-  const [register, setRegister] = useState(false);
+// ------------------- 수정: 경로에서 받은 초기 회원가입 상태 -------------------
+export function AccountPage({ adapter, session, onSession, initialRegister = false, onAuthModeChange }) {
+  const [register, setRegister] = useState(initialRegister);
+  // ------------------- 수정 끝 -------------------
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   async function act(evt) {
@@ -124,9 +126,14 @@ export function AccountPage({ adapter, session, onSession }) {
                 className="button text-button"
                 type="button"
                 disabled={busy}
-                onClick={() => {
-                  setRegister(!register);
+                onClick={() => {                  // ------------------- 수정: 로그인/회원가입 전환 시 주소도 갱신 -------------------
+                  if (onAuthModeChange) {
+                    onAuthModeChange(!register);
+                  } else {
+                    setRegister(!register);
+                  }
                   setError("");
+                  // ------------------- 수정 끝 -------------------
                 }}
               >
                 {register ? "로그인으로 돌아가기" : "회원가입"}
