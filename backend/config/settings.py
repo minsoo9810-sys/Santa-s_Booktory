@@ -13,6 +13,9 @@ PROJECT_DIR = BASE_DIR.parent
 SHARED_DIR = PROJECT_DIR / "shared"
 load_dotenv(PROJECT_DIR / ".env")
 
+# Railway에서는 Volume, 로컬에서는 기존 backend 폴더 사용
+DATA_DIR = Path(os.getenv("RAILWAY_VOLUME_MOUNT_PATH") or BASE_DIR)
+
 DEBUG = True
 #개발할 때 오류정보 보여주기
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "local-santa-prototype-development")
@@ -45,7 +48,7 @@ MIDDLEWARE = [
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",        # SQLite 데이터베이스 사용
-        "NAME": BASE_DIR / "db.sqlite3",         # backend 폴더 안에 DB 파일 저장
+        "NAME": DATA_DIR / "db.sqlite3",         # backend 폴더 안에 DB 파일 저장
         # 요청이 같은 SQLite 행에 동시에 쓰려 할 때 트랜잭션 시작에서 쓰기 권한을 확보합니다.
         "OPTIONS": {"timeout": 20, "transaction_mode": "IMMEDIATE"},
     },            # DB가 잠겨 있으면 최대 약 20초 동안 대기
@@ -61,7 +64,7 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 LANGUAGE_CODE = "ko"
 TIME_ZONE = "Asia/Seoul"
 USE_TZ = True
-MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_ROOT = DATA_DIR / "media"
 MEDIA_URL = "/media/"
 REST_FRAMEWORK = {
     # Django 세션을 API 인증에 사용하고, API 입출력 형식은 JSON으로 고정합니다.
