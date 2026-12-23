@@ -4,6 +4,88 @@
 서로 겹치는 네 구역을 크게 보며, 구역 좌표는 원본 기준으로 되돌립니다.
 """
 
+"""
+-탐색 과정
+전체검사
+확대검사(우상, 우하, 좌상, 좌하 4번)
+총 5번 검사 진행
+1. 전체검사에서 충분히 높게 나오거나( 이경우엔 확대검사 생략)
+2. 확대검사에서 충분히 높게 나오거나
+3. 5번에 걸친 검사에서 2번 이상 중복되어 탐지되거나
+4. 낮은 신뢰도지만 색상 검증을 통과하면
+산타 후보로 선정된다.
+이 산타후보들을 뒤에서 따로 검증하여 산타인지 아닌지 최종 확정짓는다.
+기존에는 조건을 만족하는 첫번째 후보가 나오면 바로 반환하고 종료하였다.
+
+load_santa_model()	산타의 특징을 알고 있는 모델 불러오기.
+YOLOE의 학습된 모델과 가중치를 가져온다.
+SANTA_CLASSES + OTHER_CLASSES를 찾는다.
+
+dectect_santa()		탐색
+imgsz : 모델이 검사할 때 사용하는 입력 이미지 크기
+conf : 이 신뢰도 미만의 탐지 결과는 버림
+agnostic_nms : 서로 다른 클래스의 중복 탐지 결과도 제거할지 말지 (True면 제거)
+max_det : 이미지 한 장 당 최대 탐지 개수
+
+_image_tiles()		그림의 일부를 잘라서 확대
+
+_find_candidate()		탐지된 객체가 산타 후보인지 검사한다.
+1. 산타로 분류됐는가?
+2. 확대 탐지 시, 몸이 잘리지 않았는가?
+3. 마스크가 충분히 크고 유효한가?
+4. 윤곽선 좌표로 변환할 수 있는가?
+
+_mask_polygons()		산타 세그멘테이션 윤곽선 그리기
+bounds()	산타 바운딩 박스 좌표
+contains()	클릭 위치가 산타 영역 안쪽인지 확인
+
+-주요 신뢰도 파라미터
+DEFAULT_CONF : YOLOE가 객체를 찾는 신뢰도
+FULL_IMAGE_CONFIDENT : 전체 검사에서 산타를 확정하는 기준
+TILE_CONFIDENCE: 확대 검사에서 산타를 확정하는 기준
+COLOR_RESCUE_MIN_CONF : 색상 검증으로 산타를 확정하는 기준
+
+IoU : 두 사각형의 겹치는 수치.
+IoU가 0.45 이상이면 동일 인물로 본다.
+
+HSV 색상 검증 : 빨간 옷, 흰 수염 등 색상 특징 활용
+
+모든 산타 후보 수집, IoU로 같은 산타끼리 묶은 뒤 각 윤곽을 반환
+
+잘린 후보는 즉시 폐기하지 않고 낮은 우선순위로 보관 이 낫겠다.
+중앙 구역을 추가하여 총 5개 구역 검사
+TILE_FRACTION을 0.70으로 증가시켜 중첩 영역 확보
+"""
+
+"""
+실험1. CLASSES
+SANTA_CLASSES 5개 + OTHER_CLASSES 1개       X
+SANTA_CLASSES 4개 + OTHER_CLASSES 0개       O
+SANTA_CLASSES 산타클로스만 + OTHER_CLASSES 0개      X
+SANTA_CLASSES Santa Claus, person in Santa Claus costume + OTHER_CLASSES 0개 X
+SANTA_CLASSES Santa Claus, side view of Santa Claus, back view of Santa Claus + OTHER_CLASSES 0개 X
+
+실험2. Confidences
+YOLOE_CONF 0.2 -> 0.1
+FULL_IMAGE_CONFIDENT 0.35 -> 0.5 -> 0.35
+TILE_CONFIDENCE 0.40 -> 0.30 -> 0.20
+COLOR_RESCUE_MIN_CONF X
+
+실험3. 탐지 성능
+전체 imgsz 768-> 1024
+확대 imgsz 640 -> 768
+agnostic_nms True -> False 서로 다른 클래스 후보 제거 완화
+max_det 10 -> 30
+
+실험 4. 탐지 영역
+5 -> 6 (확대 중앙 영역)
+
+실험 5. 최소 마스크 면적 비율
+0.001 -> 0.0005
+"""
+
+
+
 import os       # 환경변수에서 YOLO-E 모델 설정을 가져오기 위해 사용
 from functools import cache # 함수의 실행 결과를 기억해 두는 기능(cache) 그래서 yoloE모델을 요청마다 다시 불러오지않도록
 from threading import Lock #Lock은 여러 요청이 동시에 동일한 ai 모델을 사용하는 것을 방지
@@ -12,7 +94,7 @@ _inference_lock = Lock()        # AI 모델 추론 작업에 사용할 잠금 �
 
 # YOLO-E가 산타로 인식해야 하는 대상 = 텍스트를 이용해 탐지 대상을 지정할 수 있음
 
-SANTA_CLASSES = ["Santa Claus", "person wearing a red Santa suit and a white beard",
+SANTA_CLASSES = ["Santa Claus",
                                 #산타를 지금 빨간 산타복과 흰 수염을 가진 사람으로 지정
 
     # 옆모습 산타
@@ -20,15 +102,16 @@ SANTA_CLASSES = ["Santa Claus", "person wearing a red Santa suit and a white bea
     "Santa Claus in profile",
 
     # 뒷모습 산타
-    "back view of Santa Claus",] 
+    "back view of Santa Claus",
+    ] 
 
-OTHER_CLASSES = ["child", "young prince", "person in winter clothes", "woman", "woman in Santa outfit", "clean-shaven man"]
-#산타와 구별하는 다른 일반 등장인물 = 아이, 어린 왕자, 겨울 옷 입은 사람 등...
+OTHER_CLASSES = []
+#산타와 구별하는 다른 일반 등장인물 = 겨울 옷 입은 사람 등...
 
 # 전체 이미지에서 산타를 탐지했을 때 결과를 바로 채택할 신뢰도 기준
-FULL_IMAGE_CONFIDENT = 0.50 #0.35-->0.50
+FULL_IMAGE_CONFIDENT = 0.35 #0.35-->0.50
 # 이미지를 잘라 확대 탐지할 때 사용할 신뢰도 기준
-TILE_CONFIDENCE = 0.30 #0.40-->0.30 
+TILE_CONFIDENCE = 0.20 #0.40-->0.30 
 # 원본 이미지의 가로와 세로를 각각 64% 크기로 자름 = 네 구역이 서로 겹치도록 하기 위한 설정...
 TILE_FRACTION = 0.64 #0.64-->0.60 
 
@@ -56,12 +139,20 @@ def _image_tiles(image):
     tile_height = max(1, round(height * TILE_FRACTION))
 
     # 64% 폭과 높이로 자르면 가운데가 서로 겹쳐, 화면 중앙에 걸친 산타를 한 구역에서 볼 수 있습니다.
-    x_origins = (0, width - tile_width)
-    y_origins = (0, height - tile_height)
+    origins = [
+    (0, 0),
+    (width - tile_width, 0),
+    (0, height - tile_height),
+    (width - tile_width, height - tile_height),
+    ((width - tile_width) // 2,
+     (height - tile_height) // 2)
+    ]
+
     return [
-        ((left, top), image.crop((left, top, left + tile_width, top + tile_height)))
-        for top in y_origins
-        for left in x_origins
+        ((left, top), image.crop(
+            (left, top, left + tile_width, top + tile_height)
+        ))
+        for left, top in origins
     ]
         # 시작 좌표를 함께 반환하는 이유:
     # 잘라낸 이미지에서 발견한 산타 좌표를
@@ -166,20 +257,20 @@ def _find_candidate(result, image_size, origin=(0, 0)):
 #전체 산타탐지를 실행한다. 
 def detect_santa(rgb): #RGB는 View.py에서 전달받은 이미지를 의미
     """전체 그림과 필요한 경우 확대 구역을 분석해 정규화된 실루엣 배열을 반환합니다."""
-    confidence = float(os.getenv("YOLOE_CONF", "0.20")) #환경변수에서 기본 탐지 신뢰도가져오고 별도 설정이 없다면 0.20 사용
+    confidence = float(os.getenv("YOLOE_CONF", "0.10")) #환경변수에서 기본 탐지 신뢰도가져오고 별도 설정이 없다면 0.20 사용
     # **options는 사전의 값들을 predict의 이름 있는 매개변수로 풀어 전달합니다.
     options = {
         "device": os.getenv("YOLOE_DEVICE", "cpu"), #별도설정이없다면 cpu사용
         "retina_masks": True,#입력크기에 맞는 마스크반환
-        "agnostic_nms": True, #클래스가 달라도 서로 많이 겹치는 중복탐지 후보를 제거한다.
-        "max_det": 10,#이미지당 최대 탐지대상 개수는 10개로 지정
+        "agnostic_nms": False, #클래스가 달라도 서로 많이 겹치는 중복탐지 후보를 제거한다.
+        "max_det": 30,#이미지당 최대 탐지대상 개수는 10개로 지정
         "verbose": False, #불필요한 추론로그 출력을 제한. 
     }
 
     # 같은 모델 객체를 Django의 여러 요청이 공유합니다. 두 predict 호출이 같은 객체에서 겹치지 않게 잠급니다.
     with _inference_lock:    # with 블록이 끝나면 잠금이 자동 해제됨
         model = load_santa_model()
-        whole = model.predict(source=rgb, imgsz=768, conf=confidence, **options)[0]
+        whole = model.predict(source=rgb, imgsz=1024, conf=confidence, **options)[0]
         #predict는 ai모델을 사용해서 이미지분석을 하는거고, 추론입력크기는 768(기본), conf = 기본 신뢰도기준, [0]은 이미지한장의 첫번째 추론 결과 
         candidate = _find_candidate(whole, rgb.size) #전체 이미지에서 적절한 산타후보 찾기
         if candidate and candidate[0] >= FULL_IMAGE_CONFIDENT:
@@ -193,7 +284,7 @@ def detect_santa(rgb): #RGB는 View.py에서 전달받은 이미지를 의미
         tiles = _image_tiles(rgb)        # 원본 이미지를 겹치는 네 구역으로 분할
         origins, images = zip(*tiles)        # origins : 네 구역의 시작 좌표, images = 4구역의 이미지
         # 리스트를 넘겨 네 장을 한 묶음으로 추론합니다. 확대에서 잘못된 대상을 채택하지 않도록 기준을 높입니다.
-        predictions = model.predict(source=list(images), imgsz=640, conf=max(confidence, TILE_CONFIDENCE), **options)
+        predictions = model.predict(source=list(images), imgsz=768, conf=max(confidence, TILE_CONFIDENCE), **options)
         # imgsz=640:
         # 각 구역의 모델 추론 입력 크기
         
