@@ -27,22 +27,22 @@ const issues = {
 // Django 로그에 API 세부 정보가 남는다고 함
 
 export function LogPage({ entry, generate, openGift, error, locked }) {
-  const [hint, setHint] = useState(false);      // 삽화 생성, 산타 탐색 안내문구
-  const [miss, setMiss] = useState(false);      // 산타 탐지 실패 여부
-  const item = entry.illustration;              // 삽화 정보 객체
-  const running = locked || (item.status === "pending" && item.started);    // 사용자 조작을 잠궜거나 item이 pending이면서 started일때 삽화 생성 작업 진행중으로 판단
-  const canHunt = !running && !!item.santa_polygon?.length && !entry.gift;      // 산타를 클릭할 수 있는지 여부
-  const heading = running                       // 작업 진행 상태 따른 제목 문구
+  const [hint, setHint] = useState(false); // 삽화 생성, 산타 탐색 안내문구
+  const [miss, setMiss] = useState(false); // 산타 탐지 실패 여부
+  const item = entry.illustration; // 삽화 정보 객체
+  const running = locked || (item.status === "pending" && item.started); // 사용자 조작을 잠궜거나 item이 pending이면서 started일때 삽화 생성 작업 진행중으로 판단
+  const canHunt = !running && !!item.santa_polygon?.length && !entry.gift; // 산타를 클릭할 수 있는지 여부
+  const heading = running // 작업 진행 상태 따른 제목 문구
     ? "삽화가 오고 있어요"
     : entry.gift
       ? "산타를 찾았어요!"
       : canHunt
         ? "그림 속 산타를 찾아보세요"
         : "독서록 삽화";
-  const reactionLabel =                         // 평가 문구
+  const reactionLabel = // 평가 문구
     entry.reaction &&
     reactions.find(({ value }) => value === entry.reaction)?.label;
-  const previousImage =                 // 기존 삽화 정보. 새 생성만 실패한 경우 서버는 이전 그림과 마스크를 돌려줍니다.
+  const previousImage = // 기존 삽화 정보. 새 생성만 실패한 경우 서버는 이전 그림과 마스크를 돌려줍니다.
     item.image &&
     item.issue &&
     !["santa_missed", "segmentation_failed"].includes(item.issue);
@@ -79,6 +79,10 @@ export function LogPage({ entry, generate, openGift, error, locked }) {
                 }}
                 onMiss={() => setMiss(true)}
               />
+            ) : item.status === "failed" || error ? (
+              <div className="drawing">
+                <img src="/art/generation_failed.png" alt="미안해하는 산타" />
+              </div>
             ) : (
               <div className="pending-state no-image">
                 <Icon name="image" size={31} />

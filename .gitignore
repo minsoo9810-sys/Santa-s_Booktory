@@ -291,3 +291,9 @@ pyvenv.cfg
 pip-selfcheck.json
 
 # End of https://www.toptal.com/developers/gitignore/api/django,react,python,venv
+
+# AI model weights
+*.ts
+*.pt
+*.pth
+*.onnx

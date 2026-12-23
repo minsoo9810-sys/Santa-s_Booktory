@@ -2,6 +2,7 @@
 // App.jsx의 독서록 입력 내용 임시 저장 등에 사용된다.
 
 import { Icon } from "../components/Icon";
+import { reactions } from '../data';
 
 export function WritePage({ form, setField, submit, busy, error }) {
   return (
@@ -62,40 +63,16 @@ export function WritePage({ form, setField, submit, busy, error }) {
               />
             </label>
           </div>
-          <div>
-            <p>독서 평가 (선택)</p>
-
-            <label>
-              <input
-                type="radio"
-                name="reaction"
-                value="liked"
-                checked={form.reaction === "liked"}
-                onChange={(evt) => setField("reaction", evt.target.value)}
-              />
-              좋은 책이에요
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="reaction"
-                value="disliked"
-                checked={form.reaction === "disliked"}
-                onChange={(evt) => setField("reaction", evt.target.value)}
-              />
-              별로였어요
-            </label>
-            <label>
-              <input
-                type="radio"
-                name="reaction"
-                value=""
-                checked={form.reaction === ""}
-                onChange={(evt) => setField("reaction", evt.target.value)}
-              />
-              미선택
-            </label>
-          </div>
+                <fieldset className="reaction-field">
+        <legend>이 책 어땠나요?</legend>
+        <div className="reaction-options">
+          {reactions.map(({ value, label }) => <label key={value}>
+            <input type="radio" name="reaction" value={value} checked={form.reaction === value}
+              onChange={() => setField('reaction', value)}/>
+            <span>{label}</span>
+          </label>)}
+        </div>
+      </fieldset>
           {error && (
             <p className="error" role="alert">
               {error}
