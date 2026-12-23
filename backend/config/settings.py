@@ -16,7 +16,16 @@ load_dotenv(PROJECT_DIR / ".env")
 DEBUG = True
 #개발할 때 오류정보 보여주기
 SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "local-santa-prototype-development")
-ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver"]
+ALLOWED_HOSTS = ["localhost", "127.0.0.1", "testserver", "santa-sbooktory-production.up.railway.app", "santa-s-booktory.vercel.app"]
+
+# 배포 위한 CSRF 및 세션 쿠키 설정
+CSRF_TRUSTED_ORIGINS = [
+    "https://santa-s-booktory.vercel.app",
+    "https://santa-sbooktory-production.up.railway.app",
+]
+SESSION_COOKIE_SECURE = not DEBUG
+CSRF_COOKIE_SECURE = not DEBUG
+
 ROOT_URLCONF = "config.urls"
 # 사용할 앱 등록!!
 INSTALLED_APPS = [
