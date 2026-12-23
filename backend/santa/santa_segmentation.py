@@ -79,7 +79,7 @@ def _mask_polygons(mask, image_size, origin): # >>> _mask_polygons() : 산타 �
     # 1 = 산타 영역
     # 0 = 산타가 아닌 영역
 
-    if mask.sum() < height * width * 0.001:  #산타로 판단한 픽셀 수가 원본 이미지 전체 면적의 0.1%보다 작으면
+    if mask.sum() < height * width * 0.0005:  #산타로 판단한 픽셀 수가 원본 이미지 전체 면적의 0.005%보다 작으면
         return [] #유효한 탐지 결과로 사용하지 않는다.
 
     # RETR_TREE에는 산타 팔 사이처럼 비어 있는 내부의 윤곽도 포함됩니다. '_'는 쓰지 않는 계층 정보입니다.
@@ -209,10 +209,26 @@ def detect_santa(rgb): #RGB는 View.py에서 전달받은 이미지를 의미
     return candidate[1] if candidate else []
 #최종 후보가 있으면 윤곽선 좌표를 반환하고 후보가 없으면 빈 리스트를 반환한다.
 
+def _instances(polygons):
+    """기존 단일 산타 데이터와 새 다중 산타 데이터 모두 지원."""
+
+    if not polygons:
+        return []
+
+    if isinstance(polygons[0][0][0], (int, float)):
+        return [polygons]
+
+    return polygons
+
 def bounds(polygons):#이거는 산타를 감싸는 사각형을 계산하는거
     """모든 점을 감싸는 [왼쪽, 위, 오른쪽, 아래] 비율로 키보드용 탐색 범위를 만듭니다."""
     # 두 for가 있는 컴프리헨션은 각 윤곽에 들어 있는 점들을 평평한 리스트로 모읍니다.
-    points = [point for ring in polygons for point in ring]
+    points = [
+        point
+        for instance in _instances(polygons)
+        for ring in instance
+        for point in ring
+    ]
     # *는 리스트 요소를 각각의 인자로 펼칩니다. zip(*points)는 점의 x, y를 축별로 모읍니다.
     xs, ys = zip(*points)
         # zip(*points):  # 각 점의 x 좌표와 y 좌표를 분리
@@ -220,7 +236,7 @@ def bounds(polygons):#이거는 산타를 감싸는 사각형을 계산하는거
     # 산타 전체를 감싸는 최소 사각형 계산
 
 
-def contains(polygons, x, y): #이거는 사용자가 산타 이미지를 버튼으로 클릭했는지 검사하는 함수다.
+def _contains_one(polygons, x, y): #이거는 사용자가 산타 이미지를 버튼으로 클릭했는지 검사하는 함수다.
     """오른쪽으로 쏜 수평선이 윤곽을 홀수 번 만나면 클릭을 내부로 봅니다."""
     inside = False #처음에는 그게 외부에 있다고 가정한다. 
     for ring in polygons: #각 윤곽선을 하나씩 검사한다.
@@ -240,4 +256,11 @@ def contains(polygons, x, y): #이거는 사용자가 산타 이미지를 버튼
             previous_x, previous_y = current_x, current_y
     return inside #내부에 있구나...
     # 즉 이 함수를 통해서 산타를 제대로 눌렀는지 아닌지를 저장하고 이거를 views.py에서 contains를 호출해서 확인하고 가챠를 실행한다.
+    
+def contains(polygons, x, y):
+    return any(
+        _contains_one(instance, x, y)
+        for instance in _instances(polygons)
+    )
+    
     
