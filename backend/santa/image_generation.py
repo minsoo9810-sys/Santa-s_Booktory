@@ -52,8 +52,8 @@ Maintain all specified visual style and Santa Claus requirements.
 
 RENAISSANCE_STYLE_PROMPT = """
 The primary and default visual style.
-Best suited to general narratives, historical scenes,
-philosophical reflections, human emotions, or quietly magical scenes.
+Best suited to historical, realistic, philosophical,
+reflective, and general narrative scenes.
 Paint in a late-medieval to early-Renaissance style, drawing on
 15th-century illuminated manuscripts and painted panels.
 Use delicate contours, layered egg-tempera brushwork, muted lapis and
@@ -61,16 +61,16 @@ ochre, vermilion accents, and warm light against deep indigo shadows.
 """
 
 WOOL_FELT_STYLE_PROMPT = """
-Choose when warmth, playfulness, innocence, humor, friendship,
-family, or cozy charm strongly defines the scene.
+Best suited to warm, playful, humorous, cozy, or heartwarming
+scenes involving friendship, family, or gentle adventure.
 Photograph a handcrafted miniature diorama made from needle-felted wool.
 Use rounded figures, visible wool fibers, soft practical lighting, and
 a gently blurred background. Keep Santa and the main characters sharp.
 """
 
 RENAISSANCE_STAINED_GLASS_STYLE_PROMPT = """
-Choose when mythology, powerful visual symbolism, surreal imagery,
-or highly dramatic and symbolic imagery strongly defines the scene.
+Best suited to mythological, surreal, symbolic,
+or visually dramatic scenes with strong visual contrasts.
 Render the entire scene as a full-bleed stained-glass artwork.
 Construct all characters, including Santa, and all scenery from
 distinct pieces of luminous colored glass.
@@ -90,10 +90,14 @@ Choose one concrete scene that captures the reading note's main emotion.
 Select exactly one of the three visual styles based on that scene's
 mood, action, and imagery.
 
-Renaissance painting is the primary and default style.
-Choose an alternative style only when its distinctive qualities
-clearly make it more suitable for the selected scene.
-If multiple styles are equally suitable, choose Renaissance painting.
+Choose needle-felted wool for warm, playful, humorous,
+innocent, or heartwarming scenes.
+Choose stained glass for mythological, surreal, symbolic,
+or visually dramatic scenes.
+Choose Renaissance painting for all other scenes,
+including historical, realistic, reflective, and general narratives.
+When the scene does not suggest a distinctive alternative style,
+use Renaissance painting as the default.
 
 A. Early Renaissance painting
 {RENAISSANCE_STYLE_PROMPT}
